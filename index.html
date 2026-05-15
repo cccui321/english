@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>单词测验 · 词组支持 · 5秒倒计时</title>
+  <style>
+    /* 全局柔和粉蓝配色 */
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      max-width: 650px;
+      margin: 20px auto;
+      padding: 0 15px;
+      background: linear-gradient(135deg, #fce4ec 0%, #e3f2fd 100%);
+      background-attachment: fixed;
+      min-height: 100vh;
+      transition: background-image 0.5s;
+    }
+
+    /* 导航按钮区 */
+    .nav-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 25px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .nav-btn {
+      padding: 12px 24px;
+      border: none;
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: blur(8px);
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      color: #5c6bc0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      transition: 0.3s;
+    }
+    .nav-btn.active {
+      background: #f8bbd0;
+      color: #ad1457;
+      box-shadow: 0 4px 12px rgba(236, 64, 122, 0.3);
+    }
+    .nav-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    /* 页面卡片 */
+    .page {
+      display: none;
+      background: rgba(255,255,255,0.75);
+      backdrop-filter: blur(12px);
+      padding: 25px;
+      border-radius: 24px;
+      box-shadow: 0 8px 32px rgba(31, 38, 135, 0.1);
+      border: 1px solid rgba(255,255,255,0.4);
+      margin-bottom: 20px;
+    }
+    .page.active {
+      display: block;
+    }
+
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 2px solid #f8bbd0;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 15px;
+      background: #fff;
+    }
+
+    button {
+      margin: 6px 6px 6px 0;
+      padding: 8px 20px;
+      border-radius: 20px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      background: #e1bee7;
+      color: #4a148c;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      transition: 0.2s;
+    }
+    button:hover {
+      filter: brightness(1.05);
+      transform: scale(1.02);
+    }
+    .danger-btn {
+      background: #ef9a9a;
+      color: #b71c1c;
+    }
+    .primary-btn {
+      background: #bbdefb;
+      color: #0d47a1;
+    }
+    .success-btn {
+      background: #c8e6c9;
+      color: #1b5e20;
+    }
+
+    .correct { color: #2e7d32; font-weight: bold; }
+    .wrong { color: #c62828; font-weight: bold; }
+
+    #quizArea {
+      background: rgba(248, 187, 208, 0.2);
+      padding: 20px;
+      border-radius: 16px;
+      margin-top: 18px;
+      border: 1px solid #f8bbd0;
+    }
+
+    /* 结果面板 */
+    .result-panel {
+      background: rgba(255,255,255,0.95);
+      border-radius: 20px;
+      padding: 20px;
+      margin-top: 20px;
+      border: 2px solid #ce93d8;
+    }
+    .result-panel h3 {
+      margin-top: 0;
+      color: #ad1457;
+    }
+    .word-list {
+      max-height: 200px;
+      overflow-y: auto;
+      background: #fafafa;
+      border-radius: 10px;
+      padding: 10px;
+      margin: 10px 0;
+    }
+    .word-list div {
+      padding: 4px 8px;
+      border-bottom: 1px solid #eee;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      background: #e1bee7;
+      color: #4a148c;
+      margin-right: 6px;
+    }
+
+    /* 倒计时显示 */
+    .countdown {
+      font-weight: bold;
+      color: #6a1b9a;
+      background: #f3e5f5;
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+    }
+
+    /* 壁纸设置 */
+    .wallpaper-box {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .wallpaper-box input {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px;
+      border-radius: 20px;
+      border: 2px solid #f8bbd0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 导航栏 -->
+  <div class="nav-bar">
+    <button class="nav-btn active" id="navImport">📥 导入管理</button>
+    <button class="nav-btn" id="navQuiz">📝 单词测验</button>
+    <button class="nav-btn" id="navSettings">🖼️ 设置壁纸</button>
+  </div>
+
+  <!-- ========== 页面1：导入管理 ========== -->
+  <div id="pageImport" class="page active">
+    <h2>📥 导入新单词</h2>
+    <p>词库名称（可不填，自动用时间命名）：</p>
+    <input type="text" id="listNameInput" placeholder="如：四级高频词组" style="width: 100%; padding: 10px; box-sizing: border-box; border-radius: 20px; border: 2px solid #f8bbd0; margin-bottom: 12px;">
+    <p>粘贴单词，格式：<strong>中文 英文词组</strong>（中文在前，英文在后，中间用空格或Tab隔开，英文部分可以有空格）</p>
+    <textarea id="importText" rows="5" placeholder="苹果 apple&#10;公共汽车 bus&#10;期待 look forward to&#10;苹果树 apple tree"></textarea><br>
+    <button class="success-btn" id="btnImport">✅ 导入该词库</button>
+    <hr style="border-color: #f8bbd0;">
+    <h3>📚 已保存的词库</h3>
+    <div id="wordListsContainer">加载中...</div>
+  </div>
+
+  <!-- ========== 页面2：单词测验 ========== -->
+  <div id="pageQuiz" class="page">
+    <h2>📝 开始测验</h2>
+    <p>选择词库：</p>
+    <select id="quizListSelect" style="padding: 10px; width: 100%; border-radius: 20px; border: 2px solid #f8bbd0; margin-bottom: 15px;">
+      <option value="">-- 请先导入词库 --</option>
+    </select>
+    <button class="success-btn" id="btnStartQuiz">▶️ 开始测验</button>
+    
+    <!-- 测验区域（默认隐藏） -->
+    <div id="quizArea" style="display:none;">
+      <p style="font-size: 22px;">中文：<strong id="chineseWord"></strong></p>
+      <input type="text" id="answerInput" placeholder="请输入英文" autofocus style="width: 70%; padding: 10px; border-radius: 20px; border: 2px solid #bbdefb;">
+      <button class="primary-btn" id="btnSubmit">提交</button>
+      <p id="resultMsg" style="min-height: 24px;"></p>
+      <p>✅ 正确：<span id="correctCount">0</span> | ❌ 错误：<span id="wrongCount">0</span> | 📌 剩余：<span id="remainCount">0</span></p>
+      <p id="countdownDisplay" style="min-height: 24px; color: #6a1b9a;"></p>
+    </div>
+
+    <!-- 结果面板（默认隐藏） -->
+    <div id="resultPanel" class="result-panel" style="display:none;"></div>
+  </div>
+
+  <!-- ========== 页面3：设置壁纸 ========== -->
+  <div id="pageSettings" class="page">
+    <h2>🖼️ 自定义壁纸</h2>
+    <p>输入图片网址（URL），应用后会覆盖默认的粉蓝渐变背景。</p>
+    <div class="wallpaper-box">
+      <input type="text" id="wallpaperUrl" placeholder="https://example.com/your-image.jpg">
+      <button class="primary-btn" id="btnApplyWallpaper">应用壁纸</button>
+      <button class="danger-btn" id="btnRemoveWallpaper">移除壁纸</button>
+    </div>
+    <p style="margin-top:12px; color:#6a1b9a;">壁纸设置自动保存，重新打开依然在。</p>
+  </div>
+
+  <script>
+    // ==================== 数据存储 ====================
+    const STORAGE_WORDS = 'my_word_lists_v2';
+    const STORAGE_BG = 'my_wallpaper';
+
+    function getWordLists() {
+      const json = localStorage.getItem(STORAGE_WORDS);
+      if (!json) return [];
+      try { return JSON.parse(json); } catch(e) { return []; }
+    }
+    function saveWordLists(lists) {
+      localStorage.setItem(STORAGE_WORDS, JSON.stringify(lists));
+    }
+
+    // 壁纸
+    function getWallpaper() { return localStorage.getItem(STORAGE_BG) || ''; }
+    function setWallpaper(url) {
+      localStorage.setItem(STORAGE_BG, url);
+      applyWallpaperToBody(url);
+    }
+    function applyWallpaperToBody(url) {
+      if (url) {
+        document.body.style.backgroundImage = `url(${url})`;
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundPosition = 'center';
+      } else {
+        document.body.style.backgroundImage = '';
+        document.body.style.backgroundSize = '';
+        document.body.style.backgroundPosition = '';
+      }
+    }
+
+    // 兼容旧版单词迁移
+    function migrateOldData() {
+      const old = localStorage.getItem('my_words');
+      if (old) {
+        try {
+          const words = JSON.parse(old);
+          if (Array.isArray(words) && words.length > 0) {
+            const existing = getWordLists();
+            if (existing.length === 0) {
+              saveWordLists([{
+                id: Date.now(),
+                name: '旧版单词（自动迁移）',
+                createdAt: new Date().toLocaleString(),
+                words: words
+              }]);
+              alert('旧版单词已自动迁移到新词库。');
+            }
+            localStorage.removeItem('my_words');
+          }
+        } catch(e) {}
+      }
+    }
+
+    // ==================== 页面切换 ====================
+    const pages = {
+      import: document.getElementById('pageImport'),
+      quiz: document.getElementById('pageQuiz'),
+      settings: document.getElementById('pageSettings')
+    };
+    const navBtns = {
+      import: document.getElementById('navImport'),
+      quiz: document.getElementById('navQuiz'),
+      settings: document.getElementById('navSettings')
+    };
+
+    function switchPage(name) {
+      Object.keys(pages).forEach(k => {
+        pages[k].classList.remove('active');
+        navBtns[k].classList.remove('active');
+      });
+      pages[name].classList.add('active');
+      navBtns[name].classList.add('active');
+      if (name === 'quiz') refreshQuizListSelect();
+      if (name === 'import') renderWordLists();
+    }
+    navBtns.import.addEventListener('click', () => switchPage('import'));
+    navBtns.quiz.addEventListener('click', () => switchPage('quiz'));
+    navBtns.settings.addEventListener('click', () => switchPage('settings'));
+
+    // ==================== 导入管理页 ====================
+    const listNameInput = document.getElementById('listNameInput');
+    const importText = document.getElementById('importText');
+    const btnImport = document.getElementById('btnImport');
+    const wordListsContainer = document.getElementById('wordListsContainer');
+
+    function renderWordLists() {
+      const lists = getWordLists();
+      if (lists.length === 0) {
+        wordListsContainer.innerHTML = '<p style="color:#ad1457;">还没有词库，快去导入吧~</p>';
+        return;
+      }
+      let html = '';
+      lists.forEach((list, index) => {
+        html += `<div style="border:1px solid #f8bbd0; padding:12px; margin-bottom:12px; border-radius:16px; display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.6);">
+          <div>
+            <strong>${escapeHtml(list.name)}</strong>
+            <span class="badge">${list.words.length}词</span>
+            <br><small style="color:#9c27b0;">创建于 ${list.createdAt}</small>
+          </div>
+          <button class="danger-btn" data-index="${index}">删除</button>
+        </div>`;
+      });
+      wordListsContainer.innerHTML = html;
+      document.querySelectorAll('#wordListsContainer .danger-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const idx = parseInt(this.getAttribute('data-index'));
+          if (confirm('确定删除这个词库吗？')) {
+            const lists = getWordLists();
+            lists.splice(idx, 1);
+            saveWordLists(lists);
+            renderWordLists();
+            refreshQuizListSelect();
+          }
+        });
+      });
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+    }
+
+    // 导入词库（支持英文词组）
+    btnImport.addEventListener('click', () => {
+      const text = importText.value.trim();
+      if (!text) return alert('请粘贴单词');
+      
+      const lines = text.split('\n').filter(l => l.trim());
+      const words = [];
+      for (let line of lines) {
+        // 找到第一个空白字符的位置，前面是中文，后面全部作为英文（保留空格）
+        const idx = line.search(/\s/);
+        if (idx <= 0) continue; // 没有分隔符跳过
+        const chinese = line.substring(0, idx).trim();
+        const english = line.substring(idx).trim();
+        if (chinese && english) {
+          words.push({ chinese, english });
+        }
+      }
+      if (words.length === 0) return alert('格式错误，请确保每行是：中文 英文词组');
+      
+      let name = listNameInput.value.trim();
+      if (!name) {
+        const now = new Date();
+        name = `词库 ${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      }
+      const newList = {
+        id: Date.now(),
+        name,
+        createdAt: new Date().toLocaleString(),
+        words
+      };
+      const lists = getWordLists();
+      lists.push(newList);
+      saveWordLists(lists);
+      listNameInput.value = '';
+      importText.value = '';
+      alert(`词库「${name}」导入成功，共 ${words.length} 词`);
+      renderWordLists();
+    });
+
+    // ==================== 测验页逻辑 ====================
+    const quizListSelect = document.getElementById('quizListSelect');
+    const btnStartQuiz = document.getElementById('btnStartQuiz');
+    const quizArea = document.getElementById('quizArea');
+    const chineseWordEl = document.getElementById('chineseWord');
+    const answerInput = document.getElementById('answerInput');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const resultMsg = document.getElementById('resultMsg');
+    const correctCountEl = document.getElementById('correctCount');
+    const wrongCountEl = document.getElementById('wrongCount');
+    const remainCountEl = document.getElementById('remainCount');
+    const countdownDisplay = document.getElementById('countdownDisplay');
+    const resultPanel = document.getElementById('resultPanel');
+
+    let currentQuizList = null;
+    let quizWords = [];
+    let quizIndex = 0;
+    let correctWords = [];      // 本次答对的单词
+    let wrongWords = [];        // 本次答错的单词
+    let countdownTimer = null;
+    let isWaiting = false;      // 是否在等待倒计时
+
+    function refreshQuizListSelect() {
+      const lists = getWordLists();
+      quizListSelect.innerHTML = '';
+      if (lists.length === 0) {
+        quizListSelect.innerHTML = '<option value="">-- 暂无词库 --</option>';
+      } else {
+        lists.forEach((list, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = `${list.name} (${list.words.length}词)`;
+          quizListSelect.appendChild(opt);
+        });
+      }
+    }
+
+    // 开始测验
+    btnStartQuiz.addEventListener('click', () => {
+      const lists = getWordLists();
+      const idx = quizListSelect.value;
+      if (idx === '' || lists.length === 0) return alert('请先选择词库');
+      currentQuizList = lists[parseInt(idx)];
+      quizWords = shuffle([...currentQuizList.words]);
+      quizIndex = 0;
+      correctWords = [];
+      wrongWords = [];
+      correctCountEl.textContent = '0';
+      wrongCountEl.textContent = '0';
+      resultMsg.textContent = '';
+      countdownDisplay.textContent = '';
+      resultPanel.style.display = 'none';
+      quizArea.style.display = 'block';
+      isWaiting = false;
+      enableInput(true);
+      answerInput.disabled = false;
+      btnSubmit.disabled = false;
+      showNextWord();
+    });
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function showNextWord() {
+      clearCountdown();
+      if (quizIndex >= quizWords.length) {
+        // 全部答完，显示结果
+        finishQuiz();
+        return;
+      }
+      const word = quizWords[quizIndex];
+      chineseWordEl.textContent = word.chinese;
+      answerInput.value = '';
+      answerInput.focus();
+      resultMsg.textContent = '';
+      countdownDisplay.textContent = '';
+      remainCountEl.textContent = quizWords.length - quizIndex;
+      isWaiting = false;
+      enableInput(true);
+    }
+
+    function enableInput(enable) {
+      answerInput.disabled = !enable;
+      btnSubmit.disabled = !enable;
+      if (enable) answerInput.focus();
+    }
+
+    // 提交答案
+    function submitAnswer() {
+      if (isWaiting) return; // 正在等待倒计时，忽略提交
+      const input = answerInput.value.trim();
+      if (!input || quizIndex >= quizWords.length) return;
+      
+      const currentWord = quizWords[quizIndex];
+      const isCorrect = input.toLowerCase() === currentWord.english.toLowerCase();
+      
+      // 记录结果
+      if (isCorrect) {
+        correctWords.push(currentWord);
+        correctCountEl.textContent = correctWords.length;
+        resultMsg.innerHTML = `<span class="correct">✓ 正确！</span> 答案：${escapeHtml(currentWord.english)}`;
+      } else {
+        wrongWords.push(currentWord);
+        wrongCountEl.textContent = wrongWords.length;
+        resultMsg.innerHTML = `<span class="wrong">✗ 错误！</span> 正确答案：<strong>${escapeHtml(currentWord.english)}</strong>`;
+      }
+      
+      // 禁用输入，开始5秒倒计时
+      isWaiting = true;
+      enableInput(false);
+      startCountdown(5, () => {
+        quizIndex++;
+        showNextWord();
+      });
+    }
+
+    btnSubmit.addEventListener('click', submitAnswer);
+    answerInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') submitAnswer();
+    });
+
+    // 倒计时功能
+    function startCountdown(seconds, callback) {
+      clearCountdown();
+      let remaining = seconds;
+      countdownDisplay.innerHTML = `<span class="countdown">⏳ ${remaining} 秒后下一题</span>`;
+      countdownTimer = setInterval(() => {
+        remaining--;
+        if (remaining <= 0) {
+          clearCountdown();
+          countdownDisplay.textContent = '';
+          callback();
+        } else {
+          countdownDisplay.innerHTML = `<span class="countdown">⏳ ${remaining} 秒后下一题</span>`;
+        }
+      }, 1000);
+    }
+
+    function clearCountdown() {
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      countdownDisplay.textContent = '';
+    }
+
+    // 测验结束，显示结果面板
+    function finishQuiz() {
+      quizArea.style.display = 'none';
+      clearCountdown();
+      // 构建结果HTML
+      let html = `<h3>🎉 测验完成！</h3>`;
+      html += `<p>✅ 正确 <strong>${correctWords.length}</strong> 题  |  ❌ 错误 <strong>${wrongWords.length}</strong> 题</p>`;
+      
+      if (wrongWords.length > 0) {
+        html += `<p style="color:#c62828; font-weight:bold;">📌 答错的单词：</p><div class="word-list">`;
+        wrongWords.forEach(w => {
+          html += `<div><span style="color:#ad1457;">${escapeHtml(w.chinese)}</span> → ${escapeHtml(w.english)}</div>`;
+        });
+        html += `</div>`;
+      } else {
+        html += `<p style="color:#2e7d32;">💯 全部答对，太棒了！</p>`;
+      }
+      
+      if (correctWords.length > 0 && wrongWords.length > 0) {
+        html += `<p style="color:#2e7d32;">✅ 答对的单词：</p><div class="word-list">`;
+        correctWords.forEach(w => {
+          html += `<div>${escapeHtml(w.chinese)} → ${escapeHtml(w.english)}</div>`;
+        });
+        html += `</div>`;
+      }
+      
+      html += `<button class="primary-btn" onclick="document.getElementById('resultPanel').style.display='none'; switchPage('quiz');">返回测验页</button>`;
+      resultPanel.innerHTML = html;
+      resultPanel.style.display = 'block';
+      
+      // 重置状态
+      currentQuizList = null;
+      isWaiting = false;
+    }
+
+    // ==================== 壁纸设置 ====================
+    const wallpaperUrlInput = document.getElementById('wallpaperUrl');
+    document.getElementById('btnApplyWallpaper').addEventListener('click', () => {
+      const url = wallpaperUrlInput.value.trim();
+      if (!url) return alert('请输入图片网址');
+      setWallpaper(url);
+      alert('壁纸已应用！');
+    });
+    document.getElementById('btnRemoveWallpaper').addEventListener('click', () => {
+      setWallpaper('');
+      wallpaperUrlInput.value = '';
+      alert('壁纸已移除');
+    });
+
+    // 初始化壁纸
+    (function() {
+      const saved = getWallpaper();
+      if (saved) {
+        applyWallpaperToBody(saved);
+        wallpaperUrlInput.value = saved;
+      }
+    })();
+
+    // ==================== 启动 ====================
+    function init() {
+      migrateOldData();
+      renderWordLists();
+      refreshQuizListSelect();
+      switchPage('import');
+    }
+    init();
+  </script>
+</body>
+</html>
